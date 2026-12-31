@@ -115,7 +115,7 @@ function ram(n){if(!(n in ramC)){let r=false;try{r=parseInt(hij.format(new Date(
 
 /* saved data */
 let S,tab='home',calM=null,sheet=null;
-function fresh(){return{v:1,start:today(),full:z(),qasr:z(),goals:[{from:'2000-01-01',d:3,r:4}],log:{},periods:[],mode:'full',undo:[]}}
+function fresh(){return{v:1,start:today(),full:z(),qasr:z(),goals:[{from:'2000-01-01',d:3,r:4}],log:{},periods:[],mode:'full',undo:[],w:{}}}
 function valid(x){
   const six=a=>Array.isArray(a)&&a.length===6&&a.every(v=>Number.isInteger(v)&&v>=0);
   return x&&x.v===1&&isDate(x.start)&&six(x.full)&&six(x.qasr)&&Array.isArray(x.goals)&&x.goals.length&&x.goals.every(g=>isDate(g.from)&&g.d>0&&g.r>0)
@@ -277,8 +277,26 @@ document.addEventListener('change',e=>{const id=e.target.dataset.c;if(!id)return
   else{const a=id[0]==='f'?S.full:S.qasr;if(isNaN(n)){e.target.value=a[+id[1]];return toast('Numbers only')}a[+id[1]]=n}
   save()});
 
+/* sets from the Home screen widget: #w=<widget id>;20261231.3;... gives its count for each recent day.
+   S.w keeps what each set added, so only the difference is ever applied, either way. */
+function fromWidget(h){
+  const[id,...ds]=h.split(';');if(!/^[a-z0-9]{1,12}$/.test(id)||!sum(totals()))return;
+  if(!S.w||typeof S.w!=='object')S.w={};
+  const W=S.w[id]||(S.w[id]={}),t=today();let ch=0;
+  for(const x of ds.slice(0,31)){const m=/^(\d{4})(\d\d)(\d\d)\.(\d{1,2})$/.exec(x);if(!m)continue;
+    const k=`${m[1]}-${m[2]}-${m[3]}`,n=Math.min(20,+m[4]);if(!isDate(k)||num(k)>num(t)+1)continue;
+    const had=W[k]||(W[k]=[]);
+    while(had.length<n){const ad=[],l=S.log[k]||(S.log[k]={f:z(),q:z()}),c=calc();
+      for(let i=0;i<6;i++){if(!c.fl[i]&&!c.ql[i])continue;const q=useQ(c,i)?'q':'f';l[q][i]++;ad.push([i,q])}
+      had.push(ad);ch++;if(!ad.length)clean(k)}
+    while(had.length>n){const l=S.log[k];for(const[i,q]of had.pop())if(l)l[q][i]=Math.max(0,l[q][i]-1);clean(k);ch--}
+  }
+  for(const w in S.w){for(const k in S.w[w])if(num(k)<num(t)-40)delete S.w[w][k];if(!Object.keys(S.w[w]).length)delete S.w[w]}
+  if(ch)toast(ch>0?`${ch} set${ch>1?'s':''} added`:`${-ch} set${ch<-1?'s':''} taken off`);save();
+}
 /* first set-up: a private link carries the totals after the #, which never leaves the phone */
 function fromLink(){const h=location.hash.slice(1);if(!h)return;history.replaceState(null,'',location.pathname+location.search);
+  if(h.startsWith('w='))return fromWidget(h.slice(2));
   const p=h.split(',').map(x=>x.split('.').map(Number));
   if(p.length!==6||p.some(a=>a.length>2||a.some(v=>!Number.isInteger(v)||v<0||v>99999)))return;
   if(sum(totals()))return toast('Totals already set');
